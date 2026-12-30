@@ -1,0 +1,11 @@
+{
+  "format": "mini-torrent-manifest/1",
+  "hash": "sha256",
+  "length": 4194304,
+  "name": "payload.bin",
+  "num_pieces": 16,
+  "piece_length": 262144,
+  "root": "4418e3a5fca3a84a1b452fbc116e062a5afe4d5a473991c42f2990e4ea1ade3f",
+  "signature": "jNyZZmhIU8DYWv+gR4pIXQ23Hbvex7YQOGwr+GnqBQQ1mjGPWi8UCjrKAv6jVNmzZe2wC3ZufcFgEqiBtGMmAg==",
+  "signer": "4fd9c6252842d1ffdac1a9b1d289ee9fc9a6c6cd51597fb8596ca27e2116897e"
+}

@@ -1,0 +1,132 @@
+=== MCP verifier server — proof session ===
+--- initialize ---
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "proof_client", "version": "0.1.0"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "mcp-verifier", "version": "0.1.0"}, "instructions": "Verification tools wrapping the Eri/mini-torrent machinery. Custody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}}
+{"jsonrpc": "2.0", "method": "notifications/initialized"}
+--- tools/list ---
+{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+{"jsonrpc": "2.0", "id": 2, "result": {"tools": [{"name": "verify_receipt", "description": "Verify a mini-torrent sealed transfer receipt against the signed Merkle manifest and the received file, using the project's own independent verifier (verify_receipt.py): receipt signature and signer, manifest signature, receipt/manifest agreement, the file's size and SHA-256, and the Merkle root recomputed from the file. Custody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.", "inputSchema": {"type": "object", "properties": {"receipt_path": {"type": "string", "description": "path to the receipt JSON"}, "manifest_path": {"type": "string", "description": "path to the signed manifest JSON"}, "file_path": {"type": "string", "description": "path to the received file the receipt covers"}, "key_dir": {"type": "string", "description": "directory holding the receipt signer's identity_public.pem"}, "manifest_key_dir": {"type": "string", "description": "optional: directory holding the manifest signer's identity_public.pem, when it differs from the receipt signer's (fleet transfers)"}}, "required": ["receipt_path", "manifest_path", "file_path", "key_dir"]}}, {"name": "verify_claim", "description": "Check one sealed entry of the agent work chain, live, via the chain's own sealer (seal_work.py verify-entry): the evidence digest bound into the sealed program, the chain head against its signature sidecar, and every evidence file of the named claim re-hashed against the seal. This establishes that the claim was recorded as made and its evidence hashes match \u2014 never that the claim was right. Custody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.", "inputSchema": {"type": "object", "properties": {"claim_id": {"type": "string", "description": "the sealed claim id, e.g. writability-009-bench"}}, "required": ["claim_id"]}}, {"name": "verify_manifest", "description": "Verify a file against its Ed25519-signed Merkle root manifest (mini-torrent better track, merkle.py): the manifest's signature and signer, the file's length and piece count, and the Merkle root recomputed from the file. With piece_index, one piece is additionally verified from the signed root alone via its Merkle proof. Custody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.", "inputSchema": {"type": "object", "properties": {"file_path": {"type": "string", "description": "path to the file to check"}, "manifest_path": {"type": "string", "description": "path to the signed manifest JSON"}, "key_dir": {"type": "string", "description": "directory holding the manifest signer's identity_public.pem"}, "piece_index": {"type": "integer", "description": "optional: also verify this piece from the root alone"}}, "required": ["file_path", "manifest_path", "key_dir"]}}]}}
+tools offered: ['verify_receipt', 'verify_claim', 'verify_manifest']
+--- 1. verify_receipt: the FLEET receipt (real cross-machine transfer, Dec 29) + its file -> PASS ---
+{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "verify_receipt", "arguments": {"receipt_path": "/home/hatch/workspace/projects/mcp-verifier/../mini-torrent/fleet/fleet-receipt-2026-12-29.json", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/fleet/manifest.json", "file_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/fleet/received.bin", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/fleet/keys-receipt-signer", "manifest_key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/fleet/keys-manifest-signer"}}}
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "PASS\nRECEIPT PASS: payload.bin -- 16 pieces, root 4418e3a5fca3a84a..., -MT0001-542903197538 <- 23.94.59.72:45911\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+PASS
+RECEIPT PASS: payload.bin -- 16 pieces, root 4418e3a5fca3a84a..., -MT0001-542903197538 <- 23.94.59.72:45911
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 2. verify_receipt: local receipt against a one-byte-flipped file -> FAIL ---
+{"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "verify_receipt", "arguments": {"receipt_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/receipt.json", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/manifest.json", "file_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/tampered.bin", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/keys"}}}
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "FAIL \u2014 the receipt does not verify\nRECEIPT FAIL:\n  - whole-file SHA-256 does not match the receipt\n  - Merkle root recomputed from the file != receipt root\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+FAIL — the receipt does not verify
+RECEIPT FAIL:
+  - whole-file SHA-256 does not match the receipt
+  - Merkle root recomputed from the file != receipt root
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 3. verify_receipt: forged-key receipt -> refused (FAIL, signer mismatch) ---
+{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "verify_receipt", "arguments": {"receipt_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/forged/forged-receipt.json", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/manifest.json", "file_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/received.bin", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/keys"}}}
+{"jsonrpc": "2.0", "id": 5, "result": {"content": [{"type": "text", "text": "FAIL \u2014 the receipt does not verify\nRECEIPT FAIL:\n  - receipt signer does not match the expected identity key\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+FAIL — the receipt does not verify
+RECEIPT FAIL:
+  - receipt signer does not match the expected identity key
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 4. verify_claim: a real sealed work-chain entry -> PASS ---
+{"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "verify_claim", "arguments": {"claim_id": "writability-009-bench"}}}
+{"jsonrpc": "2.0", "id": 6, "result": {"content": [{"type": "text", "text": "PASS \u2014 the claim was recorded as made in the sealed work chain, and its evidence files re-hash to the seal\nevidence binding: evidence.json sha256 e98b2af6699fc38ca83449d35d16ddef442ff07f5efb5259233751a2e7e06b96 \u2014 sealed into the program\nchain head 621f480e070e61b5327d407a4d63a9b2f9eef11288ba991b6134423814ab6a35 \u2014 matches the signature sidecar\nentry writability-009-bench: 6 evidence file(s)\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/BENCH-REPORT.md\n    sealed 50418421409aef66ebc1cbc00d4a3845b13608dc80aa540464bc2ff2541da771\n    now    50418421409aef66ebc1cbc00d4a3845b13608dc80aa540464bc2ff2541da771\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armA/results.jsonl\n    sealed d60efdd9fd05f05f70ee53c3ad884bf80191c5df4398e54b70e8c3591749687e\n    now    d60efdd9fd05f05f70ee53c3ad884bf80191c5df4398e54b70e8c3591749687e\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armB/results.jsonl\n    sealed 85eaad57c960e6770577b7febddd4fae1f5b39ee41e69ab0ef7752ac3ffb423b\n    now    85eaad57c960e6770577b7febddd4fae1f5b39ee41e69ab0ef7752ac3ffb423b\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatB-armA/results.jsonl\n    sealed b6da5a601fa8973cc390220a6aaa20707758b3af0bead4fa50c82e98eb818d9c\n    now    b6da5a601fa8973cc390220a6aaa20707758b3af0bead4fa50c82e98eb818d9c\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatB-armB/results.jsonl\n    sealed 88d65c0172d4b13ddb4a6158f378e1ffdee37d47f8c030178a57470035ee3ad1\n    now    88d65c0172d4b13ddb4a6158f378e1ffdee37d47f8c030178a57470035ee3ad1\n  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armA-VOID-relative-resroot/VOID-NOTE.txt\n    sealed dad2d10973f9fb1df2715b231e6fa110b5ce1680b75e3ebf6bd94f7fd77421a1\n    now    dad2d10973f9fb1df2715b231e6fa110b5ce1680b75e3ebf6bd94f7fd77421a1\nPASS \u2014 entry evidence re-hashes to the seal\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+PASS — the claim was recorded as made in the sealed work chain, and its evidence files re-hash to the seal
+evidence binding: evidence.json sha256 e98b2af6699fc38ca83449d35d16ddef442ff07f5efb5259233751a2e7e06b96 — sealed into the program
+chain head 621f480e070e61b5327d407a4d63a9b2f9eef11288ba991b6134423814ab6a35 — matches the signature sidecar
+entry writability-009-bench: 6 evidence file(s)
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/BENCH-REPORT.md
+    sealed 50418421409aef66ebc1cbc00d4a3845b13608dc80aa540464bc2ff2541da771
+    now    50418421409aef66ebc1cbc00d4a3845b13608dc80aa540464bc2ff2541da771
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armA/results.jsonl
+    sealed d60efdd9fd05f05f70ee53c3ad884bf80191c5df4398e54b70e8c3591749687e
+    now    d60efdd9fd05f05f70ee53c3ad884bf80191c5df4398e54b70e8c3591749687e
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armB/results.jsonl
+    sealed 85eaad57c960e6770577b7febddd4fae1f5b39ee41e69ab0ef7752ac3ffb423b
+    now    85eaad57c960e6770577b7febddd4fae1f5b39ee41e69ab0ef7752ac3ffb423b
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatB-armA/results.jsonl
+    sealed b6da5a601fa8973cc390220a6aaa20707758b3af0bead4fa50c82e98eb818d9c
+    now    b6da5a601fa8973cc390220a6aaa20707758b3af0bead4fa50c82e98eb818d9c
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatB-armB/results.jsonl
+    sealed 88d65c0172d4b13ddb4a6158f378e1ffdee37d47f8c030178a57470035ee3ad1
+    now    88d65c0172d4b13ddb4a6158f378e1ffdee37d47f8c030178a57470035ee3ad1
+  MATCH /home/hatch/workspace/projects/ola-lang/writability-009/bench/evidence/seatA-armA-VOID-relative-resroot/VOID-NOTE.txt
+    sealed dad2d10973f9fb1df2715b231e6fa110b5ce1680b75e3ebf6bd94f7fd77421a1
+    now    dad2d10973f9fb1df2715b231e6fa110b5ce1680b75e3ebf6bd94f7fd77421a1
+PASS — entry evidence re-hashes to the seal
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 5. verify_claim: an unknown claim id -> clean REFUSED ---
+{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "verify_claim", "arguments": {"claim_id": "no-such-claim"}}}
+{"jsonrpc": "2.0", "id": 7, "result": {"content": [{"type": "text", "text": "REFUSED \u2014 no such sealed claim\nevidence binding: evidence.json sha256 e98b2af6699fc38ca83449d35d16ddef442ff07f5efb5259233751a2e7e06b96 \u2014 sealed into the program\nchain head 621f480e070e61b5327d407a4d63a9b2f9eef11288ba991b6134423814ab6a35 \u2014 matches the signature sidecar\nREFUSED \u2014 no claim no-such-claim in the sealed evidence\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": true}}
+REFUSED — no such sealed claim
+evidence binding: evidence.json sha256 e98b2af6699fc38ca83449d35d16ddef442ff07f5efb5259233751a2e7e06b96 — sealed into the program
+chain head 621f480e070e61b5327d407a4d63a9b2f9eef11288ba991b6134423814ab6a35 — matches the signature sidecar
+REFUSED — no claim no-such-claim in the sealed evidence
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 6. verify_manifest: local file + signed manifest, piece 3 from the root alone -> PASS ---
+{"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "verify_manifest", "arguments": {"file_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/received.bin", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/manifest.json", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/keys", "piece_index": 3}}}
+{"jsonrpc": "2.0", "id": 8, "result": {"content": [{"type": "text", "text": "PASS\nmanifest signature valid for the given key: True (signer c0c827badeec428fca93a49aa3b511c45c672cc6fbc21e022e2d9b9e9071334a)\nfile length 400000 vs manifest 400000; piece count matches: True\nMerkle root recomputed from the file: ea2efc809593e360a13b10315035fd6c9b7d404fb8b0a1945957d2352aeda02c\nroot matches the signed manifest: True\npiece 3: verified from the signed root alone (3 sibling hashes): True\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+PASS
+manifest signature valid for the given key: True (signer c0c827badeec428fca93a49aa3b511c45c672cc6fbc21e022e2d9b9e9071334a)
+file length 400000 vs manifest 400000; piece count matches: True
+Merkle root recomputed from the file: ea2efc809593e360a13b10315035fd6c9b7d404fb8b0a1945957d2352aeda02c
+root matches the signed manifest: True
+piece 3: verified from the signed root alone (3 sibling hashes): True
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 7. verify_manifest: tampered file -> FAIL ---
+{"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "verify_manifest", "arguments": {"file_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/tampered.bin", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/manifest.json", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/keys"}}}
+{"jsonrpc": "2.0", "id": 9, "result": {"content": [{"type": "text", "text": "FAIL \u2014 the file does not verify against the signed manifest\nmanifest signature valid for the given key: True (signer c0c827badeec428fca93a49aa3b511c45c672cc6fbc21e022e2d9b9e9071334a)\nfile length 400000 vs manifest 400000; piece count matches: True\nMerkle root recomputed from the file: 24b0758f58e0cfb46b696841d726507caa7a484e6edd3acf666ae0a5dbedf3fc\nroot matches the signed manifest: False\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": false}}
+FAIL — the file does not verify against the signed manifest
+manifest signature valid for the given key: True (signer c0c827badeec428fca93a49aa3b511c45c672cc6fbc21e022e2d9b9e9071334a)
+file length 400000 vs manifest 400000; piece count matches: True
+Merkle root recomputed from the file: 24b0758f58e0cfb46b696841d726507caa7a484e6edd3acf666ae0a5dbedf3fc
+root matches the signed manifest: False
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 8. fuzz: unknown tool ---
+{"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "definitely_not_a_tool", "arguments": {}}}
+{"jsonrpc": "2.0", "id": 10, "error": {"code": -32602, "message": "unknown tool: 'definitely_not_a_tool'"}}
+--- 9. fuzz: missing required argument ---
+{"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "verify_receipt", "arguments": {"receipt_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/receipt.json"}}}
+{"jsonrpc": "2.0", "id": 11, "result": {"content": [{"type": "text", "text": "ERROR \u2014 missing or invalid argument: manifest_path (a non-empty path string is required)\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": true}}
+ERROR — missing or invalid argument: manifest_path (a non-empty path string is required)
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 10. fuzz: nonexistent file path ---
+{"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "verify_manifest", "arguments": {"file_path": "/nonexistent/file.bin", "manifest_path": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/manifest.json", "key_dir": "/home/hatch/workspace/projects/mcp-verifier/fixtures/local/keys"}}}
+{"jsonrpc": "2.0", "id": 12, "result": {"content": [{"type": "text", "text": "ERROR \u2014 file_path is not an existing file: /nonexistent/file.bin\n\nCustody: SAME-OPERATOR \u2014 the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right."}], "isError": true}}
+ERROR — file_path is not an existing file: /nonexistent/file.bin
+
+Custody: SAME-OPERATOR — the sealer, the signer, and these checks all stand under one operator. INDEPENDENT verification: 0. A PASS means the evidence matches the seal; it never proves the underlying claim was right.
+--- 11. fuzz: malformed JSON line ---
+{this is not json
+{"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "parse error: not valid JSON"}}
+--- 12. fuzz: unknown method ---
+{"jsonrpc": "2.0", "id": 13, "method": "no/such_method"}
+{"jsonrpc": "2.0", "id": 13, "error": {"code": -32601, "message": "method not found: no/such_method"}}
+--- 13. server still healthy after the fuzz ---
+{"jsonrpc": "2.0", "id": 14, "method": "ping"}
+{"jsonrpc": "2.0", "id": 14, "result": {}}
+=== expectations ===
+PASS  initialize answers with serverInfo mcp-verifier
+PASS  tools/list offers the three verifier tools
+PASS  fleet receipt verifies PASS
+PASS  one-byte-flipped file FAILs
+PASS  forged-key receipt is refused
+PASS  sealed claim verifies PASS
+PASS  unknown claim is refused cleanly
+PASS  manifest + piece proof PASS
+PASS  tampered file FAILs the manifest check
+PASS  unknown tool gets a JSON-RPC error, server alive
+PASS  missing arguments produce a clean tool error
+PASS  nonexistent path produces a clean tool error
+PASS  malformed JSON gets a parse error, server alive
+PASS  unknown method gets -32601
+PASS  ping answers after fuzz
+=== proof session COMPLETE — all expectations held (15/15) ===

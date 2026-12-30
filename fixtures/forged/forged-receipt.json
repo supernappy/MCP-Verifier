@@ -1,0 +1,34 @@
+{
+  "all_pieces_verified": true,
+  "client": {
+    "identity": "5f9289ed5e6a3272ef4fa8ae6dc0ccf9f1a9057ad99c5d5482ef667fad1265c5",
+    "peer_id": "-MT0001-510290624548"
+  },
+  "file_sha256": "9bdb793ab4b574d9a4032c0ffd1240b1ee32c1750aaa571528bf15f517b1f381",
+  "finished": "2026-12-30T05:30:02.739370+00:00",
+  "format": "mini-torrent-receipt/1",
+  "info_hash": "90dc878b58eb49d5fbcbc1eebf588afa22d9317a",
+  "length": 400000,
+  "name": "payload.bin",
+  "peer": {
+    "host": "127.0.0.1",
+    "peer_id": "-REFSEED-00000000010",
+    "port": 35527
+  },
+  "piece_count": 7,
+  "piece_length": 65536,
+  "pieces_verified": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "root": "ea2efc809593e360a13b10315035fd6c9b7d404fb8b0a1945957d2352aeda02c",
+  "signature": "mLuJPh4uHJPPg1OTylFcIFrs5DXHOeRtfe7GorB1gx7vnoqpU33DvphnNrkl69H/1QtNGIIOYolFjphVhCnYDg==",
+  "signer": "5f9289ed5e6a3272ef4fa8ae6dc0ccf9f1a9057ad99c5d5482ef667fad1265c5",
+  "started": "2026-12-30T05:30:02.487662+00:00",
+  "transport": "classic-plaintext"
+}
